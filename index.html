@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Absensi Siswa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .status-btn.active {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Modal styles */
+        #description-modal-bg {
+            transition: opacity 0.3s ease;
+        }
+        #description-modal-panel {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app-container" class="max-w-4xl mx-auto p-4 md:p-6">
+        
+        <!-- Header -->
+        <header class="mb-6 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Absensi Siswa</h1>
+            <p class="text-gray-500 mt-1">Catat kehadiran siswa dengan mudah dan cepat.</p>
+        </header>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="text-center py-10">
+            <i class="fas fa-spinner fa-spin fa-3x text-blue-500"></i>
+            <p class="mt-2 text-gray-600">Memuat data...</p>
+        </div>
+
+        <main id="main-content" class="hidden">
+            <!-- Controls: Add Student and Date Picker -->
+            <div class="grid md:grid-cols-2 gap-4 mb-6 p-4 bg-white rounded-lg shadow-md">
+                <!-- Add Student Form -->
+                <div>
+                    <label for="new-student-name" class="block text-sm font-medium text-gray-700 mb-1">Siswa Baru</label>
+                    <form id="add-student-form" class="flex items-center gap-2">
+                        <input type="text" id="new-student-name" placeholder="Contoh: Budi Santoso" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-transform transform hover:scale-105">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </form>
+                </div>
+                <!-- Date Picker -->
+                <div>
+                    <label for="attendance-date" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Absensi</label>
+                    <input type="date" id="attendance-date" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+            </div>
+
+            <!-- Attendance Summary -->
+            <div id="attendance-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 text-center">
+                <div class="p-4 bg-green-100 rounded-lg shadow">
+                    <p class="text-2xl font-bold text-green-800" id="summary-hadir">0</p>
+                    <p class="text-sm text-green-700">Hadir</p>
+                </div>
+                <div class="p-4 bg-blue-100 rounded-lg shadow">
+                    <p class="text-2xl font-bold text-blue-800" id="summary-sakit">0</p>
+                    <p class="text-sm text-blue-700">Sakit</p>
+                </div>
+                <div class="p-4 bg-yellow-100 rounded-lg shadow">
+                    <p class="text-2xl font-bold text-yellow-800" id="summary-izin">0</p>
+                    <p class="text-sm text-yellow-700">Izin</p>
+                </div>
+                <div class="p-4 bg-red-100 rounded-lg shadow">
+                    <p class="text-2xl font-bold text-red-800" id="summary-alpa">0</p>
+                    <p class="text-sm text-red-700">Alpa</p>
+                </div>
+            </div>
+
+            <!-- Student List -->
+            <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                <div class="p-4 border-b border-gray-200">
+                    <h2 class="text-xl font-semibold">Daftar Siswa</h2>
+                </div>
+                <div id="student-list" class="divide-y divide-gray-200">
+                    <!-- Student items will be injected here by JavaScript -->
+                    <p id="no-student-message" class="p-6 text-center text-gray-500">Belum ada siswa. Silakan tambahkan siswa baru di atas.</p>
+                </div>
+            </div>
+            
+            <!-- User ID Display -->
+            <div class="mt-6 text-center text-xs text-gray-400">
+                ID Pengguna: <span id="user-id" class="font-mono"></span>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Description Modal -->
+    <div id="description-modal" class="fixed inset-0 z-50 hidden">
+        <!-- Background overlay -->
+        <div id="description-modal-bg" class="absolute inset-0 bg-gray-900 bg-opacity-50"></div>
+        
+        <!-- Modal Panel -->
+        <div class="flex items-center justify-center min-h-screen">
+            <div id="description-modal-panel" class="relative bg-white rounded-lg shadow-xl p-6 w-full max-w-md m-4 transform scale-95 opacity-0">
+                <h3 class="text-xl font-semibold mb-2">Tambah Keterangan</h3>
+                <p class="mb-4 text-gray-600">Untuk: <span id="modal-student-name" class="font-bold"></span></p>
+                
+                <form id="description-form">
+                    <input type="hidden" id="modal-student-id">
+                    <div>
+                        <label for="modal-description" class="block text-sm font-medium text-gray-700">Keterangan</label>
+                        <textarea id="modal-description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="Contoh: Demam, ada acara keluarga, dll."></textarea>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" id="modal-cancel-btn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">Batal</button>
+                        <button type="submit" id="modal-save-btn" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, addDoc, onSnapshot, setDoc, deleteDoc, query, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- FIREBASE CONFIGURATION ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'absensi-siswa-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- DOM ELEMENTS ---
+        const loadingEl = document.getElementById('loading');
+        const mainContentEl = document.getElementById('main-content');
+        const addStudentForm = document.getElementById('add-student-form');
+        const newStudentNameInput = document.getElementById('new-student-name');
+        const studentListEl = document.getElementById('student-list');
+        const noStudentMessageEl = document.getElementById('no-student-message');
+        const attendanceDateInput = document.getElementById('attendance-date');
+        const userIdEl = document.getElementById('user-id');
+        
+        // Summary elements
+        const summaryHadir = document.getElementById('summary-hadir');
+        const summarySakit = document.getElementById('summary-sakit');
+        const summaryIzin = document.getElementById('summary-izin');
+        const summaryAlpa = document.getElementById('summary-alpa');
+
+        // Modal elements
+        const descriptionModal = document.getElementById('description-modal');
+        const descriptionModalBg = document.getElementById('description-modal-bg');
+        const descriptionModalPanel = document.getElementById('description-modal-panel');
+        const descriptionForm = document.getElementById('description-form');
+        const modalStudentId = document.getElementById('modal-student-id');
+        const modalStudentName = document.getElementById('modal-student-name');
+        const modalDescription = document.getElementById('modal-description');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+
+        // --- FIREBASE INITIALIZATION ---
+        let app, db, auth, userId;
+        let studentsUnsubscribe = null;
+        let attendanceUnsubscribe = null;
+
+        // --- STATE MANAGEMENT ---
+        let studentsCache = []; 
+        let currentAttendance = {};
+
+        async function initializeFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdEl.textContent = userId;
+                        setupApp();
+                    } else {
+                        await authenticateUser();
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                loadingEl.textContent = "Gagal terhubung ke server.";
+            }
+        }
+
+        async function authenticateUser() {
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                loadingEl.textContent = "Gagal melakukan otentikasi.";
+            }
+        }
+
+        function setupApp() {
+            const today = new Date().toISOString().split('T')[0];
+            attendanceDateInput.value = today;
+
+            addStudentForm.addEventListener('submit', handleAddStudent);
+            attendanceDateInput.addEventListener('change', handleDateChange);
+            descriptionForm.addEventListener('submit', handleSaveDescription);
+            modalCancelBtn.addEventListener('click', closeDescriptionModal);
+            descriptionModalBg.addEventListener('click', closeDescriptionModal);
+
+            listenForStudentChanges();
+            listenForAttendanceChanges();
+            
+            loadingEl.classList.add('hidden');
+            mainContentEl.classList.remove('hidden');
+        }
+
+        function listenForStudentChanges() {
+            if (!userId) return;
+            if (studentsUnsubscribe) studentsUnsubscribe();
+
+            const studentsColRef = collection(db, `artifacts/${appId}/users/${userId}/students`);
+            studentsUnsubscribe = onSnapshot(studentsColRef, (snapshot) => {
+                studentsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderStudentList();
+            }, (error) => {
+                console.error("Error listening to student changes:", error);
+            });
+        }
+
+        function listenForAttendanceChanges() {
+            if (!userId) return;
+            if (attendanceUnsubscribe) attendanceUnsubscribe();
+
+            const selectedDate = attendanceDateInput.value;
+            if (!selectedDate) return;
+
+            const attendanceDocRef = doc(db, `artifacts/${appId}/users/${userId}/attendance/${selectedDate}`);
+            attendanceUnsubscribe = onSnapshot(attendanceDocRef, (docSnap) => {
+                currentAttendance = docSnap.exists() ? docSnap.data().records || {} : {};
+                renderStudentList();
+                updateSummary();
+            }, (error) => {
+                console.error("Error listening to attendance changes:", error);
+            });
+        }
+
+        async function handleAddStudent(e) {
+            e.preventDefault();
+            const studentName = newStudentNameInput.value.trim();
+            if (studentName && userId) {
+                try {
+                    const studentsColRef = collection(db, `artifacts/${appId}/users/${userId}/students`);
+                    await addDoc(studentsColRef, { name: studentName });
+                    newStudentNameInput.value = '';
+                } catch (error) {
+                    console.error("Error adding student:", error);
+                    alert("Gagal menambahkan siswa.");
+                }
+            }
+        }
+        
+        async function handleDeleteStudent(studentId, studentName) {
+            if (confirm(`Apakah Anda yakin ingin menghapus siswa "${studentName}"?`)) {
+                try {
+                    const studentDocRef = doc(db, `artifacts/${appId}/users/${userId}/students/${studentId}`);
+                    await deleteDoc(studentDocRef);
+                    
+                    // Also clear their attendance record for the current day
+                    const selectedDate = attendanceDateInput.value;
+                    const attendanceDocRef = doc(db, `artifacts/${appId}/users/${userId}/attendance/${selectedDate}`);
+                    const fieldPath = `records.${studentId}`;
+                    const updateData = {};
+                    updateData[fieldPath] = null; // Or use FieldValue.delete() if you want to remove the field
+                    await setDoc(attendanceDocRef, updateData, { merge: true });
+
+                } catch (error) {
+                    console.error("Error deleting student:", error);
+                    alert("Gagal menghapus siswa.");
+                }
+            }
+        }
+
+        function handleDateChange() {
+            listenForAttendanceChanges();
+        }
+
+        /**
+         * Marks attendance. Now saves an object {status, description}.
+         * @param {string} studentId - The ID of the student.
+         * @param {string} status - The new status.
+         */
+        async function handleMarkAttendance(studentId, status) {
+            if (!userId) return;
+            const selectedDate = attendanceDateInput.value;
+            
+            const currentRecord = currentAttendance[studentId] || {};
+            const newStatus = currentRecord.status === status ? null : status;
+            
+            const newRecord = newStatus ? {
+                status: newStatus,
+                description: newStatus === currentRecord.status ? currentRecord.description : '' // Keep old desc if status is same, else clear
+            } : null; // Set to null to remove the record
+
+            try {
+                const attendanceDocRef = doc(db, `artifacts/${appId}/users/${userId}/attendance/${selectedDate}`);
+                const fieldPath = `records.${studentId}`;
+                const updateData = {};
+                updateData[fieldPath] = newRecord;
+                await setDoc(attendanceDocRef, updateData, { merge: true });
+            } catch (error) {
+                console.error("Error marking attendance:", error);
+                alert("Gagal menyimpan absensi.");
+            }
+        }
+
+        function renderStudentList() {
+            studentListEl.innerHTML = '';
+
+            if (studentsCache.length === 0) {
+                studentListEl.appendChild(noStudentMessageEl);
+                noStudentMessageEl.style.display = 'block';
+            } else {
+                noStudentMessageEl.style.display = 'none';
+                const sortedStudents = [...studentsCache].sort((a, b) => a.name.localeCompare(b.name));
+
+                sortedStudents.forEach((student, index) => {
+                    const attendanceRecord = currentAttendance[student.id];
+                    const studentStatus = attendanceRecord?.status || 'Alpa';
+                    const hasDescription = attendanceRecord?.description;
+
+                    const studentDiv = document.createElement('div');
+                    studentDiv.className = 'flex items-center justify-between p-4 hover:bg-gray-50 transition-colors duration-200';
+                    studentDiv.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="text-gray-500 w-8 text-center">${index + 1}.</span>
+                            <span class="font-medium text-gray-800">${student.name}</span>
+                            ${hasDescription ? '<i class="fas fa-comment-dots text-blue-500" title="Ada keterangan"></i>' : ''}
+                        </div>
+                        <div class="flex items-center gap-1 md:gap-2">
+                            ${createStatusButton(student.id, 'Hadir', 'fa-check', 'green', studentStatus)}
+                            ${createStatusButton(student.id, 'Sakit', 'fa-head-side-cough', 'blue', studentStatus)}
+                            ${createStatusButton(student.id, 'Izin', 'fa-envelope', 'yellow', studentStatus)}
+                            ${createStatusButton(student.id, 'Alpa', 'fa-times', 'red', studentStatus)}
+                            
+                            <button data-desc-id="${student.id}" class="desc-btn text-gray-400 hover:text-blue-600 w-8 h-8 flex items-center justify-center rounded-full transition-colors" title="Tambah Keterangan">
+                                <i class="fas fa-pencil-alt"></i>
+                            </button>
+                            <button data-delete-id="${student.id}" data-delete-name="${student.name}" class="delete-btn text-gray-400 hover:text-red-600 w-8 h-8 flex items-center justify-center rounded-full transition-colors">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    `;
+                    studentListEl.appendChild(studentDiv);
+                });
+            }
+            
+            // Add event listeners
+            document.querySelectorAll('.status-btn').forEach(button => {
+                button.addEventListener('click', () => handleMarkAttendance(button.dataset.studentId, button.dataset.status));
+            });
+            document.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', () => handleDeleteStudent(button.dataset.deleteId, button.dataset.deleteName));
+            });
+            document.querySelectorAll('.desc-btn').forEach(button => {
+                button.addEventListener('click', () => showDescriptionModal(button.dataset.descId));
+            });
+
+            updateSummary();
+        }
+
+        function createStatusButton(studentId, status, icon, color, currentStatus) {
+            const isActive = status === currentStatus;
+            const activeClass = isActive ? 'active' : '';
+            const colorClasses = isActive 
+                ? `bg-${color}-500 text-white shadow-lg` 
+                : `bg-gray-200 text-gray-500 hover:bg-${color}-200`;
+
+            return `
+                <button 
+                    data-student-id="${studentId}" 
+                    data-status="${status}" 
+                    class="status-btn ${activeClass} ${colorClasses} w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-all duration-200"
+                    title="${status}">
+                    <i class="fas ${icon}"></i>
+                </button>
+            `;
+        }
+        
+        function updateSummary() {
+            const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+            const totalStudents = studentsCache.length;
+            let presentOrExcusedCount = 0;
+
+            Object.values(currentAttendance).forEach(record => {
+                if (record && record.status && counts.hasOwnProperty(record.status)) {
+                    counts[record.status]++;
+                    if (record.status !== 'Alpa') {
+                        presentOrExcusedCount++;
+                    }
+                }
+            });
+
+            // Alpa is total students minus those with a non-Alpa status
+            counts.Alpa = totalStudents - (counts.Hadir + counts.Sakit + counts.Izin);
+
+            summaryHadir.textContent = counts.Hadir;
+            summarySakit.textContent = counts.Sakit;
+            summaryIzin.textContent = counts.Izin;
+            summaryAlpa.textContent = counts.Alpa < 0 ? 0 : counts.Alpa;
+        }
+
+        // --- MODAL FUNCTIONS ---
+        function showDescriptionModal(studentId) {
+            const student = studentsCache.find(s => s.id === studentId);
+            if (!student) return;
+
+            const attendanceRecord = currentAttendance[studentId] || {};
+            
+            modalStudentId.value = studentId;
+            modalStudentName.textContent = student.name;
+            modalDescription.value = attendanceRecord.description || '';
+
+            descriptionModal.classList.remove('hidden');
+            setTimeout(() => {
+                descriptionModalBg.classList.remove('opacity-0');
+                descriptionModalPanel.classList.remove('scale-95', 'opacity-0');
+                descriptionModalPanel.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeDescriptionModal() {
+            descriptionModalBg.classList.add('opacity-0');
+            descriptionModalPanel.classList.add('scale-95', 'opacity-0');
+            descriptionModalPanel.classList.remove('scale-100', 'opacity-100');
+            setTimeout(() => {
+                descriptionModal.classList.add('hidden');
+            }, 300);
+        }
+
+        async function handleSaveDescription(e) {
+            e.preventDefault();
+            const studentId = modalStudentId.value;
+            const description = modalDescription.value.trim();
+            if (!studentId || !userId) return;
+
+            const selectedDate = attendanceDateInput.value;
+            const currentRecord = currentAttendance[studentId] || { status: 'Alpa' }; // Default to Alpa if no status yet
+            
+            const newRecord = {
+                status: currentRecord.status,
+                description: description
+            };
+
+            try {
+                const attendanceDocRef = doc(db, `artifacts/${appId}/users/${userId}/attendance/${selectedDate}`);
+                const fieldPath = `records.${studentId}`;
+                const updateData = {};
+                updateData[fieldPath] = newRecord;
+                await setDoc(attendanceDocRef, updateData, { merge: true });
+                closeDescriptionModal();
+            } catch (error) {
+                console.error("Error saving description:", error);
+                alert("Gagal menyimpan keterangan.");
+            }
+        }
+
+        // --- START THE APP ---
+        initializeFirebase();
+    </script>
+</body>
+</html>
